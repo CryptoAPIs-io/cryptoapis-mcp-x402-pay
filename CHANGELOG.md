@@ -1,5 +1,12 @@
 # @cryptoapis-io/mcp-x402-pay
 
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @cryptoapis-io/mcp-signer@0.6.2
+
 ## 0.5.6
 
 ### Patch Changes
