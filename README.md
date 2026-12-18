@@ -13,6 +13,9 @@ An MCP server that lets an AI agent **find and pay** x402-gated HTTP endpoints.
 **Non-custodial:** the private key is passed per request and never leaves the process (no HTTP server —
 stdio only).
 
+**Billing:** no plan is needed — each payment's x402 buyer fee is paid from the API key's Crypto
+Balance, one payment at a time. Testnets are free, with a daily limit.
+
 **Supported today:** EVM (`eip712`, e.g. Base USDC) and Solana. Tron, Bitcoin/UTXO, XRP and Kaspa are
 **upcoming** — wired but not yet enabled; paying on them returns a clear `family_not_yet_supported`
 ("coming soon") result.
@@ -46,7 +49,7 @@ bare name — and exactly one of `address` (any chain; **required for Solana/Kas
 | Input | Required | Description |
 |---|---|---|
 | `url` | ✓ | the (possibly paywalled) resource |
-| `apiKey` | ✓ | your CryptoAPIs key (X402_BUYER feature) — only used to call the buyer `/authorize` |
+| `apiKey` | ✓ | your CryptoAPIs key (x402 product enabled) — only used to call the buyer `/authorize` |
 | `walletId` | ✓ | the **wallet record id** from `POST /wallets` (a registry `_id`) — **NOT the on-chain address** (an address gets `wallet_not_found`) |
 | `privateKey` | ✓ | the wallet's EVM key — **signs locally, never sent anywhere** |
 | `method`/`body`/`headers` | | the request to make |
@@ -56,6 +59,15 @@ bare name — and exactly one of `address` (any chain; **required for Solana/Kas
 
 Returns `{ status, paid, body, settlement? }`. On a 402 with no acceptable option (or over `maxAmount`),
 `paid:false` with a `reason` — nothing is signed or paid.
+
+A refusal from the buyer service also carries `message` and, for a Crypto Balance refusal, a `detail`
+with the relevant amounts. The three Crypto Balance refusal reasons:
+
+| Reason | Meaning | What to do |
+|---|---|---|
+| `insufficient_crypto_balance` | `available_usd` is below the x402 buyer fee (`fee_usd`); `held_usd` shows what is on hold | top up the Crypto Balance |
+| `crypto_balance_unavailable` | the Crypto Balance could not be read | retry; check account status |
+| `testnet_daily_limit_reached` | the free testnet daily `limit` was reached | retry after the daily reset, or pay on mainnet |
 
 ## Tool: `x402_discover`
 

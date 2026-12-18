@@ -1,5 +1,11 @@
 # @cryptoapis-io/mcp-x402-pay
 
+## 0.6.0
+
+### Minor Changes
+
+- x402 fees are paid from the Crypto Balance: x402_pay and x402_pay_tool report the buyer /authorize refusal reason, status and detail (for example a Crypto Balance too low for the fee), and the texts describe the Crypto Balance fees. mcp-x402-accept: status note wording.
+
 ## 0.5.7
 
 ### Patch Changes

@@ -8,8 +8,8 @@ just work. Sibling of `mcp-signer` (which it depends on for local signing) and t
 
 ## Non-custodial + local-only
 Like `mcp-signer`: **stdio transport only, no HTTP server, no startup api-key.** The buyer's private key
-is a per-call tool parameter, signs LOCALLY, and never leaves the process. `apiKey` (the X402_BUYER key)
-is used ONLY to call the buyer `/authorize` — never to sign.
+is a per-call tool parameter, signs LOCALLY, and never leaves the process. `apiKey` (a CryptoAPIs key
+with the x402 product enabled) is used ONLY to call the buyer `/authorize` — never to sign.
 
 ## Three tools, ONE payment core
 - **`x402_pay`** — pays an HTTP url (402 → `X-PAYMENT` header → retry).

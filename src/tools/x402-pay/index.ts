@@ -1,8 +1,8 @@
 import type { X402PayInput } from "./schema.js";
 import { X402PaySchema } from "./schema.js";
 import type { McpX402ToolDef } from "../types.js";
-import type { PaymentRequirements } from "../payCore.js";
-import { buildPaymentForChallenge, resolveSigningKeys } from "../payCore.js";
+import type { PaymentRequirements, RefusalDetail } from "../payCore.js";
+import { buildPaymentForChallenge, refusalFields, resolveSigningKeys } from "../payCore.js";
 
 /**
  * Is `url` allowed by a host allowlist?
@@ -57,6 +57,7 @@ function decodePaymentRequired(headerValue: string | null): { accepts?: PaymentR
  */
 export async function x402Pay(input: X402PayInput): Promise<{
     status: number; paid: boolean; body: string; settlement?: unknown; reason?: string;
+    message?: string; detail?: RefusalDetail;
 }> {
     // Host allowlist FIRST — before credentials, before any fetch. This tool holds spending
     // keys and will pay whatever url it is handed, so a url the operator never sanctioned
@@ -114,7 +115,13 @@ export async function x402Pay(input: X402PayInput): Promise<{
         resource: input.url,
     });
     if (!built.ok) {
-        return { status: 402, paid: false, reason: built.reason, body: JSON.stringify(body402 ?? {}) };
+        return {
+            status: 402,
+            paid: false,
+            reason: built.reason,
+            ...refusalFields(built),
+            body: JSON.stringify(body402 ?? {}),
+        };
     }
 
     // Retry the ORIGINAL request with the X-PAYMENT header. HTTP carries the payload as a
@@ -142,7 +149,7 @@ export async function x402Pay(input: X402PayInput): Promise<{
 export const x402PayTool: McpX402ToolDef<typeof X402PaySchema> = {
     name: "x402_pay",
     description:
-        "Fetch an HTTP resource and, if it returns 402 Payment Required, pay it automatically with x402 and return the paid response. On a 402 it: parses the merchant's price, authorizes via the CryptoAPIs buyer /authorize, signs the payment LOCALLY (non-custodial — the key never leaves this process), and retries with the X-PAYMENT header. Returns { status, paid, body, settlement? }. This is for HTTP URLs — to pay a paid MCP TOOL on another server, use x402_pay_tool instead. Supported today: EVM (eip712, e.g. Base USDC) and Solana. Tron, UTXO (bitcoin/ltc/doge/dash/bch/zcash), Kaspa and XRP are UPCOMING — wired but not yet enabled, and paying on them returns a clear coming-soon (family_not_yet_supported) result. Set CRYPTOAPIS_API_KEY + X402_WALLET_ID once, plus the signing key(s) for the chain(s) you pay on: X402_PRIVATE_KEY (EVM hex), X402_SVM_SECRET (base58). A scheme with no configured key errors cleanly (never mis-signs). Env vars keep keys OUT of tool-call logs. Use allowedNetworks to restrict chains, maxAmount as a per-call spend cap, and allowedHosts to restrict WHICH SITES may be paid (a url outside the list is refused before any network call; set X402_ALLOWED_HOSTS in the MCP config to pin it outside the model's reach). SECURITY: this tool holds spending keys — use only in trusted local environments, and prefer pinning allowedHosts + maxAmount via env for unattended runs.",
+        "Fetch an HTTP resource and, if it returns 402 Payment Required, pay it automatically with x402 and return the paid response. On a 402 it: parses the merchant's price, authorizes via the CryptoAPIs buyer /authorize, signs the payment LOCALLY (non-custodial — the key never leaves this process), and retries with the X-PAYMENT header. Returns { status, paid, body, settlement? }. On a refusal: paid false with a reason, the buyer service message and a detail with the Crypto Balance amounts or the testnet limit. This is for HTTP URLs — to pay a paid MCP TOOL on another server, use x402_pay_tool instead. Supported today: EVM (eip712, e.g. Base USDC) and Solana. Tron, UTXO (bitcoin/ltc/doge/dash/bch/zcash), Kaspa and XRP are UPCOMING — wired but not yet enabled, and paying on them returns a clear coming-soon (family_not_yet_supported) result. Set CRYPTOAPIS_API_KEY + X402_WALLET_ID once, plus the signing key(s) for the chain(s) you pay on: X402_PRIVATE_KEY (EVM hex), X402_SVM_SECRET (base58). A scheme with no configured key errors cleanly (never mis-signs). Env vars keep keys OUT of tool-call logs. Use allowedNetworks to restrict chains, maxAmount as a per-call spend cap, and allowedHosts to restrict WHICH SITES may be paid (a url outside the list is refused before any network call; set X402_ALLOWED_HOSTS in the MCP config to pin it outside the model's reach). SECURITY: this tool holds spending keys — use only in trusted local environments, and prefer pinning allowedHosts + maxAmount via env for unattended runs.",
     inputSchema: X402PaySchema,
     handler: async (input: X402PayInput) => {
         const result = await x402Pay(input);

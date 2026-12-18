@@ -1,7 +1,7 @@
 {
   "name": "@cryptoapis-io/mcp-x402-pay",
   "mcpName": "io.github.CryptoAPIs-io/mcp-x402-pay",
-  "version": "0.5.7",
+  "version": "0.6.0",
   "description": "MCP server that pays x402-gated HTTP endpoints — one x402_pay tool that fetches, and on a 402 authorizes via the CryptoAPIs buyer service, signs LOCALLY, and retries.",
   "license": "MIT",
   "repository": {
@@ -27,7 +27,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "node -e \"console.log('lint: add eslint if you want')\"",
-    "test": "node -e \"console.log('test: add later')\"",
+    "test": "npm run build && node --test tests/*.test.mjs",
     "test:x402-pay": "tsx scripts/test-x402-pay.ts",
     "clean": "rimraf dist",
     "test:x402-pay-families": "tsx scripts/test-x402-pay-families.ts",

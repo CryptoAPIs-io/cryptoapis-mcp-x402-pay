@@ -3,8 +3,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import type { X402PayToolInput } from "./schema.js";
 import { X402PayToolSchema } from "./schema.js";
 import type { McpX402ToolDef } from "../types.js";
-import type { PaymentRequirements } from "../payCore.js";
-import { buildPaymentForChallenge, resolveSigningKeys } from "../payCore.js";
+import type { PaymentRequirements, RefusalDetail } from "../payCore.js";
+import { buildPaymentForChallenge, refusalFields, resolveSigningKeys } from "../payCore.js";
 
 /** `_meta` key the payment is sent under (x402 v2 MCP transport). */
 const PAYMENT_META_KEY = "x402/payment";
@@ -63,6 +63,7 @@ export function parseToolChallenge(result: ToolResult | undefined): { accepts?: 
  */
 export async function x402PayTool(input: X402PayToolInput): Promise<{
     paid: boolean; result?: unknown; settlement?: unknown; reason?: string;
+    message?: string; detail?: RefusalDetail;
 }> {
     const apiKey = input.apiKey ?? process.env.CRYPTOAPIS_API_KEY;
     const walletId = input.walletId ?? process.env.X402_WALLET_ID;
@@ -103,7 +104,12 @@ export async function x402PayTool(input: X402PayToolInput): Promise<{
         });
         if (!built.ok) {
             // Return the original challenge alongside the reason so the agent can see the price.
-            return { paid: false, reason: built.reason, result: first };
+            return {
+                paid: false,
+                reason: built.reason,
+                ...refusalFields(built),
+                result: first,
+            };
         }
 
         // Exactly ONE retry, never a loop: a second challenge means the payment was rejected,
@@ -128,7 +134,7 @@ export async function x402PayTool(input: X402PayToolInput): Promise<{
 export const x402PayToolDef: McpX402ToolDef<typeof X402PayToolSchema> = {
     name: "x402_pay_tool",
     description:
-        "Call a TOOL on another MCP server and, if that tool requires payment, pay it automatically with x402 and return the paid result. This is the MCP-transport twin of x402_pay: use x402_pay for an HTTP url, and THIS for a paid tool on another MCP server. On a challenge it reads the PaymentRequired (from structuredContent, falling back to content[0].text), authorizes via the CryptoAPIs buyer /authorize, signs LOCALLY (non-custodial — the key never leaves this process), and retries the tool call once with the payment in _meta[\"x402/payment\"] (a raw object, no base64 — MCP carries structured JSON natively). Returns { paid, result, settlement? }; the settlement receipt comes back in _meta[\"x402/payment-response\"]. The upstream server is launched over stdio for the call and shut down afterwards. Same credentials and keys as x402_pay: CRYPTOAPIS_API_KEY + X402_WALLET_ID, plus X402_PRIVATE_KEY (EVM) / X402_SVM_SECRET (Solana). Supported today: EVM (eip712) and Solana; Tron, UTXO, Kaspa and XRP return a clear coming-soon result. Use allowedNetworks and maxAmount as guardrails. SECURITY: this tool holds spending keys and launches the process you name — use only in trusted local environments.",
+        "Call a TOOL on another MCP server and, if that tool requires payment, pay it automatically with x402 and return the paid result. This is the MCP-transport twin of x402_pay: use x402_pay for an HTTP url, and THIS for a paid tool on another MCP server. On a challenge it reads the PaymentRequired (from structuredContent, falling back to content[0].text), authorizes via the CryptoAPIs buyer /authorize, signs LOCALLY (non-custodial — the key never leaves this process), and retries the tool call once with the payment in _meta[\"x402/payment\"] (a raw object, no base64 — MCP carries structured JSON natively). Returns { paid, result, settlement? }; the settlement receipt comes back in _meta[\"x402/payment-response\"]. On a refusal: paid false with a reason, the buyer service message and a detail with the Crypto Balance amounts or the testnet limit. The upstream server is launched over stdio for the call and shut down afterwards. Same credentials and keys as x402_pay: CRYPTOAPIS_API_KEY + X402_WALLET_ID, plus X402_PRIVATE_KEY (EVM) / X402_SVM_SECRET (Solana). Supported today: EVM (eip712) and Solana; Tron, UTXO, Kaspa and XRP return a clear coming-soon result. Use allowedNetworks and maxAmount as guardrails. SECURITY: this tool holds spending keys and launches the process you name — use only in trusted local environments.",
     inputSchema: X402PayToolSchema,
     handler: async (input: X402PayToolInput) => {
         const result = await x402PayTool(input);

@@ -19,7 +19,7 @@ export const X402PayToolSchema = z.object({
     arguments: z.record(z.string(), z.unknown()).optional().describe("Arguments to pass to that tool"),
 
     // --- credentials (identical to x402_pay) -----------------------------------------------
-    apiKey: z.string().optional().describe("Your CryptoAPIs API key with the X402_BUYER feature (used only to call the buyer /authorize). Falls back to the CRYPTOAPIS_API_KEY env var."),
+    apiKey: z.string().optional().describe("Your CryptoAPIs API key with the x402 product enabled (used only to call the buyer /authorize). Falls back to the CRYPTOAPIS_API_KEY env var."),
     walletId: z.string().optional().describe("The CryptoAPIs buyer-service wallet RECORD ID (from POST /wallets) — NOT the on-chain address. Falls back to the X402_WALLET_ID env var."),
 
     // --- per-family signing keys (identical to x402_pay) -----------------------------------

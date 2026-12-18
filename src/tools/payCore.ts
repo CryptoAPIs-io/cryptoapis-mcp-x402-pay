@@ -56,10 +56,24 @@ export type SigningKeys = {
     evm?: string; tron?: string; svm?: string; utxo?: string; kaspa?: string; xrp?: string;
 };
 
+/** The Crypto Balance amounts a buyer-service refusal may carry (only the ones it sent). */
+export type RefusalDetail = Partial<Record<"available_usd" | "held_usd" | "fee_usd" | "limit", string | number>>;
+
+/** The field names a buyer-service refusal may carry in `detail`. */
+const REFUSAL_DETAIL_FIELDS = ["available_usd", "held_usd", "fee_usd", "limit"] as const;
+
 /** Either a built payload, or a clean refusal reason. Never throws for an expected refusal. */
 export type BuildResult =
     | { ok: true; paymentPayload: Record<string, unknown>; requirements: PaymentRequirements }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string; message?: string; detail?: RefusalDetail };
+
+/** Spread `built`'s `message`/`detail` into a tool's refusal response, omitting either when absent. */
+export function refusalFields(built: { message?: string; detail?: RefusalDetail }): { message?: string; detail?: RefusalDetail } {
+    return {
+        ...(built.message !== undefined ? { message: built.message } : {}),
+        ...(built.detail !== undefined ? { detail: built.detail } : {}),
+    };
+}
 
 /**
  * Pick which offered requirement to pay: the first whose network is allowed, else the first.
@@ -121,9 +135,20 @@ export async function buildPaymentForChallenge(params: {
     }
     const auth = await authRes.json() as {
         authorized?: boolean; scheme?: string; signingPayload?: Record<string, unknown>; reason?: string;
+        message?: string; available_usd?: string | number; held_usd?: string | number;
+        fee_usd?: string | number; limit?: string | number;
     };
     if (auth.authorized === false) {
-        return { ok: false, reason: `authorize refused: ${auth.reason ?? "unknown"}` };
+        const detail: RefusalDetail = {};
+        for (const key of REFUSAL_DETAIL_FIELDS) {
+            if (auth[key] != null) detail[key] = auth[key];
+        }
+        return {
+            ok: false,
+            reason: `authorize refused: ${auth.reason ?? "unknown"}`,
+            ...(auth.message !== undefined ? { message: auth.message } : {}),
+            ...(Object.keys(detail).length > 0 ? { detail } : {}),
+        };
     }
 
     // Gate off families that are wired but not yet live-verified.
