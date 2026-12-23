@@ -1,7 +1,7 @@
 /**
  * E2E for `x402_pay_tool`: the buyer half of the x402 MCP transport.
  *
- * Proves the loop BL-0160 said was broken actually closes — an agent using our MCP server can
+ * Proves the loop a prior report said was broken actually closes — an agent using our MCP server can
  * now pay a paid TOOL on someone else's MCP server, not just an HTTP url.
  *
  * Three real processes, no network and no money:
